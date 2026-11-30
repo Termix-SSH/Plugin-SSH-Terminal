@@ -1295,6 +1295,10 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
               break;
             }
 
+            // Answered by core's host key check, which listens on this socket.
+            case "host_key_verification_response":
+              break;
+
             default:
               if (await handleSignInMessage(type, data)) break;
               sshLogger.warn("Unknown message type received", {
@@ -2104,13 +2108,24 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
             ip,
           });
 
-          void ctx.audit.record({
-            action: "ssh_connect",
-            resourceType: "host",
-            resourceId: String(id),
-            resourceName: `${username}@${ip}:${port}`,
-            success: true,
-          });
+          // The SSH event can arrive after the socket actor has expired.
+          void ctx
+            .asUser(userId, async () => {
+              await ctx.audit.record({
+                action: "ssh_connect",
+                resourceType: "host",
+                resourceId: String(id),
+                resourceName: `${username}@${ip}:${port}`,
+                success: true,
+              });
+            })
+            .catch((error) => {
+              sshLogger.warn("Failed to record the SSH connect audit entry", {
+                operation: "audit_record_error",
+                hostId: id,
+                error: getErrorMessage(error),
+              });
+            });
           if (totpPromptSent) {
             authLogger.success("TOTP verification successful for SSH session", {
               operation: "terminal_totp_success",
@@ -2716,34 +2731,35 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
                 }),
               );
 
-              if (id && hostConfig.userId) {
-                try {
-                  ctx.events.emit("host.login", {
-                    hostId: id,
-                    userId: hostConfig.userId,
-                    sshUser: username,
-                    fromIp: connection.clientIp,
-                  });
-                } catch (error) {
-                  sshLogger.warn("Failed to dispatch login event", {
-                    operation: "login_event_dispatch_error",
-                    hostId: id,
-                    error: getErrorMessage(error),
-                  });
-                }
-
+              if (id && userId) {
                 const hostName =
-                  resolvedHostData?.userId === hostConfig.userId &&
+                  resolvedHostData?.userId === userId &&
                   typeof resolvedHostData?.name === "string" &&
                   resolvedHostData.name
                     ? resolvedHostData.name
                     : `${username}@${ip}:${port}`;
-                ctx.hosts
-                  .recordActivity(id, "terminal", hostName)
+                void ctx
+                  .asUser(userId, async () => {
+                    try {
+                      await ctx.events.emit("host.login", {
+                        hostId: id,
+                        userId,
+                        sshUser: username,
+                        fromIp: connection.clientIp,
+                      });
+                    } catch (error) {
+                      sshLogger.warn("Failed to dispatch login event", {
+                        operation: "login_event_dispatch_error",
+                        hostId: id,
+                        error: getErrorMessage(error),
+                      });
+                    }
+                    await ctx.hosts.recordActivity(id, "terminal", hostName);
+                  })
                   .catch((error) => {
                     sshLogger.warn("Failed to log terminal activity", {
                       operation: "activity_log_error",
-                      userId: hostConfig.userId,
+                      userId,
                       hostId: id,
                       error: getErrorMessage(error),
                     });
