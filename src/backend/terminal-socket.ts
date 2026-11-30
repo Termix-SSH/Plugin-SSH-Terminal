@@ -3218,6 +3218,24 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
           );
           return;
         }
+        // A host set to password or key with nothing saved: ask for it.
+        if (
+          outcome.status === "error" &&
+          outcome.code === "missing-secret" &&
+          (effectiveAuthType === "password" || effectiveAuthType === "key")
+        ) {
+          sendLog("auth", "error", outcome.message);
+          isAwaitingAuthCredentials = true;
+          cleanupAuthState(connectionTimeout);
+          ws.send(
+            JSON.stringify({
+              type: "auth_method_not_available",
+              reason: "missing_secret",
+              message: outcome.message,
+            }),
+          );
+          return;
+        }
         // Termix 26.11.1+ connect policy. Cast since older SDK types lack it.
         const access = outcome as {
           code?: string;
