@@ -373,6 +373,28 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
       return;
     }
     const userId = connection.userId;
+    const asSessionOwner = async (run: () => Promise<void>) => {
+      let entered = false;
+      try {
+        await ctx.asUser(userId, () => {
+          entered = true;
+          return run();
+        });
+      } catch (error) {
+        // Older cores require the impersonation grant even for the same user.
+        if (
+          entered ||
+          !error ||
+          typeof error !== "object" ||
+          !("code" in error) ||
+          error.code !== "EPLUGINCAP" ||
+          (await ctx.currentActor()) !== userId
+        ) {
+          throw error;
+        }
+        await run();
+      }
+    };
 
     if (!connection.isDataUnlocked()) {
       ws.send(
@@ -2108,24 +2130,22 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
             ip,
           });
 
-          // The SSH event can arrive after the socket actor has expired.
-          void ctx
-            .asUser(userId, async () => {
-              await ctx.audit.record({
-                action: "ssh_connect",
-                resourceType: "host",
-                resourceId: String(id),
-                resourceName: `${username}@${ip}:${port}`,
-                success: true,
-              });
-            })
-            .catch((error) => {
-              sshLogger.warn("Failed to record the SSH connect audit entry", {
-                operation: "audit_record_error",
-                hostId: id,
-                error: getErrorMessage(error),
-              });
+          // SSH callbacks use the session owner for deferred audit work.
+          void asSessionOwner(async () => {
+            await ctx.audit.record({
+              action: "ssh_connect",
+              resourceType: "host",
+              resourceId: String(id),
+              resourceName: `${username}@${ip}:${port}`,
+              success: true,
             });
+          }).catch((error) => {
+            sshLogger.warn("Failed to record the SSH connect audit entry", {
+              operation: "audit_record_error",
+              hostId: id,
+              error: getErrorMessage(error),
+            });
+          });
           if (totpPromptSent) {
             authLogger.success("TOTP verification successful for SSH session", {
               operation: "terminal_totp_success",
@@ -2738,32 +2758,30 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
                   resolvedHostData.name
                     ? resolvedHostData.name
                     : `${username}@${ip}:${port}`;
-                void ctx
-                  .asUser(userId, async () => {
-                    try {
-                      await ctx.events.emit("host.login", {
-                        hostId: id,
-                        userId,
-                        sshUser: username,
-                        fromIp: connection.clientIp,
-                      });
-                    } catch (error) {
-                      sshLogger.warn("Failed to dispatch login event", {
-                        operation: "login_event_dispatch_error",
-                        hostId: id,
-                        error: getErrorMessage(error),
-                      });
-                    }
-                    await ctx.hosts.recordActivity(id, "terminal", hostName);
-                  })
-                  .catch((error) => {
-                    sshLogger.warn("Failed to log terminal activity", {
-                      operation: "activity_log_error",
+                void asSessionOwner(async () => {
+                  try {
+                    await ctx.events.emit("host.login", {
+                      hostId: id,
                       userId,
+                      sshUser: username,
+                      fromIp: connection.clientIp,
+                    });
+                  } catch (error) {
+                    sshLogger.warn("Failed to dispatch login event", {
+                      operation: "login_event_dispatch_error",
                       hostId: id,
                       error: getErrorMessage(error),
                     });
+                  }
+                  await ctx.hosts.recordActivity(id, "terminal", hostName);
+                }).catch((error) => {
+                  sshLogger.warn("Failed to log terminal activity", {
+                    operation: "activity_log_error",
+                    userId,
+                    hostId: id,
+                    error: getErrorMessage(error),
                   });
+                });
               }
             }),
           );
