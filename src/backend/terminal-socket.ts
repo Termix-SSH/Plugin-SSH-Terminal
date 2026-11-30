@@ -2108,23 +2108,24 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
             ip,
           });
 
-          // Crosses to core in a plugin process, so a refusal arrives later
-          // as a rejection: catch it rather than leave it unhandled.
-          Promise.resolve(
-            ctx.audit.record({
-              action: "ssh_connect",
-              resourceType: "host",
-              resourceId: String(id),
-              resourceName: `${username}@${ip}:${port}`,
-              success: true,
-            }),
-          ).catch((error) => {
-            sshLogger.warn("Failed to record the SSH connect audit entry", {
-              operation: "audit_record_error",
-              hostId: id,
-              error: getErrorMessage(error),
+          // The SSH event can arrive after the socket actor has expired.
+          void ctx
+            .asUser(userId, async () => {
+              await ctx.audit.record({
+                action: "ssh_connect",
+                resourceType: "host",
+                resourceId: String(id),
+                resourceName: `${username}@${ip}:${port}`,
+                success: true,
+              });
+            })
+            .catch((error) => {
+              sshLogger.warn("Failed to record the SSH connect audit entry", {
+                operation: "audit_record_error",
+                hostId: id,
+                error: getErrorMessage(error),
+              });
             });
-          });
           if (totpPromptSent) {
             authLogger.success("TOTP verification successful for SSH session", {
               operation: "terminal_totp_success",
@@ -2730,38 +2731,35 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
                 }),
               );
 
-              if (id && hostConfig.userId) {
-                // A plugin process gets a promise back, so a sync try/catch
-                // would miss its rejection.
-                Promise.resolve()
-                  .then(() =>
-                    ctx.events.emit("host.login", {
-                      hostId: id,
-                      userId: hostConfig.userId,
-                      sshUser: username,
-                      fromIp: connection.clientIp,
-                    }),
-                  )
-                  .catch((error) => {
-                    sshLogger.warn("Failed to dispatch login event", {
-                      operation: "login_event_dispatch_error",
-                      hostId: id,
-                      error: getErrorMessage(error),
-                    });
-                  });
-
+              if (id && userId) {
                 const hostName =
-                  resolvedHostData?.userId === hostConfig.userId &&
+                  resolvedHostData?.userId === userId &&
                   typeof resolvedHostData?.name === "string" &&
                   resolvedHostData.name
                     ? resolvedHostData.name
                     : `${username}@${ip}:${port}`;
-                ctx.hosts
-                  .recordActivity(id, "terminal", hostName)
+                void ctx
+                  .asUser(userId, async () => {
+                    try {
+                      await ctx.events.emit("host.login", {
+                        hostId: id,
+                        userId,
+                        sshUser: username,
+                        fromIp: connection.clientIp,
+                      });
+                    } catch (error) {
+                      sshLogger.warn("Failed to dispatch login event", {
+                        operation: "login_event_dispatch_error",
+                        hostId: id,
+                        error: getErrorMessage(error),
+                      });
+                    }
+                    await ctx.hosts.recordActivity(id, "terminal", hostName);
+                  })
                   .catch((error) => {
                     sshLogger.warn("Failed to log terminal activity", {
                       operation: "activity_log_error",
-                      userId: hostConfig.userId,
+                      userId,
                       hostId: id,
                       error: getErrorMessage(error),
                     });
@@ -3231,6 +3229,24 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
           ws.send(
             JSON.stringify({
               type: "passphrase_required",
+              message: outcome.message,
+            }),
+          );
+          return;
+        }
+        // A host set to password or key with nothing saved: ask for it.
+        if (
+          outcome.status === "error" &&
+          outcome.code === "missing-secret" &&
+          (effectiveAuthType === "password" || effectiveAuthType === "key")
+        ) {
+          sendLog("auth", "error", outcome.message);
+          isAwaitingAuthCredentials = true;
+          cleanupAuthState(connectionTimeout);
+          ws.send(
+            JSON.stringify({
+              type: "auth_method_not_available",
+              reason: "missing_secret",
               message: outcome.message,
             }),
           );

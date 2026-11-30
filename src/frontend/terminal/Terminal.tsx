@@ -2686,7 +2686,12 @@ const TerminalInner = forwardRef<TerminalHandle, SSHTerminalProps>(
               connectionTimeoutRef.current = null;
             }
           } else if (msg.type === "auth_method_not_available") {
-            setAuthDialogReason("no_keyboard");
+            // Any other reason shows the plain "authentication required" text.
+            setAuthDialogReason(
+              msg.reason === "missing_secret"
+                ? ("required" as "no_keyboard")
+                : "no_keyboard",
+            );
             setShowAuthDialog(true);
             setIsConnecting(false);
             if (connectionTimeoutRef.current) {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.1
+
+### Fixed
+
+- A host set to password or key login with nothing saved now asks for it instead of failing to connect
+- SSH activity is recorded as the signed-in user, and host key answers no longer log an unknown message warning
+
 ## 1.5.0
 
 ### Added
