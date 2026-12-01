@@ -2,6 +2,10 @@
 
 ## 1.6.0
 
+### Added
+
+- Actions to run a command on a host and to open, type into, read and close a terminal session, for the assistant and MCP. A session opened this way shows in Open terminals with an AI badge, and you can open it in a tab to watch or take over
+
 ### Fixed
 
 - A host set to password or key login with nothing saved now asks for it instead of failing to connect
