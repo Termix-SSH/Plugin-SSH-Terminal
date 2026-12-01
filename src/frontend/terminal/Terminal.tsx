@@ -66,6 +66,7 @@ import {
   suTargetUser,
 } from "../../shared/password-prompt";
 import {
+  createRedrawGuard,
   highlightTerminalOutput,
   updateControlStringMode,
 } from "../lib/terminal-syntax-highlighter";
@@ -1063,6 +1064,7 @@ const TerminalInner = forwardRef<TerminalHandle, SSHTerminalProps>(
     const passwordPromptShownRef = useRef(false);
     const passwordPromptBufferRef = useRef("");
     const controlStringModeRef = useRef(false);
+    const redrawGuardRef = useRef(createRedrawGuard());
 
     const lastSentSizeRef = useRef<{ cols: number; rows: number } | null>(null);
     const pendingSizeRef = useRef<{ cols: number; rows: number } | null>(null);
@@ -1460,6 +1462,7 @@ const TerminalInner = forwardRef<TerminalHandle, SSHTerminalProps>(
         controlStringModeRef.current,
       );
       controlStringModeRef.current = controlString.isActive;
+      const redrawing = redrawGuardRef.current(output);
 
       const syntaxHighlightingEnabled =
         termSettingsRef.current.syntaxHighlighting !== false;
@@ -1468,7 +1471,8 @@ const TerminalInner = forwardRef<TerminalHandle, SSHTerminalProps>(
         alternateScreen.sawSequence ||
         alternateScreen.isActive ||
         controlString.wasActive ||
-        controlString.isActive
+        controlString.isActive ||
+        redrawing
       ) {
         return output;
       }
