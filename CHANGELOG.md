@@ -17,6 +17,10 @@
 - Pasting or dropping an image works again (needs Termix 26.11.3). Plugins can't load native modules any more, so a PNG or JPEG is now turned into an upright PNG in plain JavaScript, and a GIF, WebP, AVIF, HEIC/HEIF, TIFF, JPEG 2000 or JPEG XL image is stored as it came, with its own extension
 - A host set to password or key login with nothing saved now asks for it instead of failing to connect
 - SSH activity is recorded as the signed-in user, and host key answers no longer log an unknown message warning
+- A local image folder written the Windows way, with backslashes, is accepted on the desktop app
+- Nerd Font icons show right away in Chrome and Edge instead of as boxes until you zoom
+- The $ask username prompt shows above the Connecting screen instead of behind it
+- Auto-Tmux needs Tmux Monitor 1.3.1 or newer, so an older one no longer makes it open a plain shell without a word
 
 ## 1.5.0
 
