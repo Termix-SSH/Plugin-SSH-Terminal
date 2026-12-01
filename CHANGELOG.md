@@ -20,6 +20,7 @@
 - A local image folder written the Windows way, with backslashes, is accepted on the desktop app
 - Nerd Font icons show right away in Chrome and Edge instead of as boxes until you zoom
 - The $ask username prompt shows above the Connecting screen instead of behind it
+- A terminal whose host went away without closing the connection, like a host behind Tailscale rebooting, shows Connection lost with Reconnect a few seconds after you type, instead of hanging for minutes
 - Progress that redraws several lines, like docker compose pull, no longer blinks between colored and plain
 - Auto-Tmux needs Tmux Monitor 1.3.1 or newer, so an older one no longer makes it open a plain shell without a word
 
