@@ -1,10 +1,36 @@
 import { describe, it, expect } from "vitest";
 import {
+  createRedrawGuard,
   highlightTerminalOutput,
+  REDRAW_HOLD_MS,
   updateControlStringMode,
 } from "../../../src/frontend/lib/terminal-syntax-highlighter";
 
 const ESC = "\x1b";
+
+describe("createRedrawGuard (#125)", () => {
+  // One docker compose pull frame, split the way a socket can split it.
+  const head = `${ESC}[?25h${ESC}[?25l${ESC}[3A${ESC}[0G\r\n${ESC}[2K Image busybox:1.36 Pulling ${ESC}[34m0.2s${ESC}[0m\r\n`;
+  const tail = ` 9824c27679d3 Download complete   ${ESC}[34m0.2s${ESC}[0m\r\n`;
+
+  it("holds highlighting for the rest of a redraw that came in two chunks", () => {
+    // Alone, the second chunk gets colored, and the next redraw paints it plain.
+    expect(highlightTerminalOutput(tail)).not.toBe(tail);
+    let now = 1000;
+    const redrawing = createRedrawGuard(() => now);
+    expect(redrawing("plain output\r\n")).toBe(false);
+    expect(redrawing(head)).toBe(true);
+    now += 50;
+    expect(redrawing(tail)).toBe(true);
+    now += REDRAW_HOLD_MS;
+    expect(redrawing("done, no errors\r\n")).toBe(false);
+  });
+
+  it("ignores line editing that only erases", () => {
+    const redrawing = createRedrawGuard(() => 0);
+    expect(redrawing(`\b${ESC}[K`)).toBe(false);
+  });
+});
 
 describe("highlightTerminalOutput", () => {
   it("returns empty/whitespace text unchanged", () => {

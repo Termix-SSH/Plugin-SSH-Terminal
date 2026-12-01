@@ -1,3 +1,4 @@
+import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockCtx } from "@termix-ssh/plugin-sdk/testing";
 import { createTerminalSocket } from "../../src/backend/terminal-socket.js";
@@ -35,14 +36,19 @@ const host = {
   authType: "none",
 };
 
-async function connect(via: string) {
+async function connect(via: string, sock?: PassThrough) {
   const { ctx } = createMockCtx({
     pluginId: manifest.id,
     manifest,
     capabilities: manifest.capabilities,
     sshHosts: [host],
   });
-  const openTransport = vi.fn(async () => ({ jumpClient: null, via }));
+  const openTransport = vi.fn(
+    async (_target: unknown, config: { sock?: unknown }) => {
+      if (sock) config.sock = sock;
+      return { jumpClient: null, via };
+    },
+  );
   (ctx.ssh as { openTransport: unknown }).openTransport = openTransport;
   const log = {
     info: vi.fn(),
@@ -100,7 +106,9 @@ describe("terminal DNS with a relayed host", () => {
   });
 
   it("still shows the DNS error on a direct connection", async () => {
-    const { terminal, ws } = await connect("direct");
+    // Core opens the socket anyway and reports the failed lookup on it later.
+    const sock = new PassThrough();
+    const { terminal, ws } = await connect("direct", sock);
     await vi.waitFor(() =>
       expect(ws.messages()).toContainEqual(
         expect.objectContaining({
@@ -111,6 +119,12 @@ describe("terminal DNS with a relayed host", () => {
       ),
     );
     expect(FakeSshClient.instances.at(-1)?.connectConfig).toBeFalsy();
+    expect(sock.destroyed).toBe(true);
+    sock.destroy(
+      Object.assign(new Error("getaddrinfo ENOTFOUND only-on-server"), {
+        code: "ENOTFOUND",
+      }),
+    );
     terminal.closeAll();
   });
 });
