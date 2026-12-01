@@ -1,7 +1,7 @@
 {
   "id": "ssh-terminal",
   "name": "SSH Terminal",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "SSH terminal sessions with tabs, split screen, history, macros and a local terminal in the desktop app.",
   "author": {
     "name": "Termix"
@@ -107,7 +107,7 @@
   "requires": [
     {
       "service": "tmux.sessions",
-      "versionRange": "^1.0.0",
+      "versionRange": "^2.0.0",
       "optional": true
     },
     {
