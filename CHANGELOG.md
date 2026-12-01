@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.5.1
+## 1.6.0
+
+### Added
+
+- Actions to run a command on a host and to open, type into, read and close a terminal session, for the assistant and MCP. A session opened this way shows in Open terminals with an AI badge, and you can open it in a tab to watch or take over
 
 ### Changed
 
@@ -11,6 +15,8 @@
 ### Fixed
 
 - Pasting or dropping an image works again (needs Termix 26.11.3). Plugins can't load native modules any more, so a PNG or JPEG is now turned into an upright PNG in plain JavaScript, and a GIF, WebP, AVIF, HEIC/HEIF, TIFF, JPEG 2000 or JPEG XL image is stored as it came, with its own extension
+- A host set to password or key login with nothing saved now asks for it instead of failing to connect
+- SSH activity is recorded as the signed-in user, and host key answers no longer log an unknown message warning
 
 ## 1.5.0
 
