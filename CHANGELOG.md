@@ -6,8 +6,15 @@
 
 - Actions to run a command on a host and to open, type into, read and close a terminal session, for the assistant and MCP. A session opened this way shows in Open terminals with an AI badge, and you can open it in a tab to watch or take over
 
+### Changed
+
+- A PNG or JPEG over 16 megapixels (8 for a 16-bit PNG), or an interlaced PNG, is stored as it came instead of as an upright PNG, because converting it could run the terminal's backend out of memory
+- An image that would be over the 10 MB limit as a PNG, like most phone photos, is stored as it came instead of being refused, as long as the file itself is under 10 MB
+- An image file over 10 MB is refused right away instead of being converted first, even if it would fit as a PNG
+
 ### Fixed
 
+- Pasting or dropping an image works again (needs Termix 26.11.3). Plugins can't load native modules any more, so a PNG or JPEG is now turned into an upright PNG in plain JavaScript, and a GIF, WebP, AVIF, HEIC/HEIF, TIFF, JPEG 2000 or JPEG XL image is stored as it came, with its own extension
 - A host set to password or key login with nothing saved now asks for it instead of failing to connect
 - SSH activity is recorded as the signed-in user, and host key answers no longer log an unknown message warning
 
