@@ -24,6 +24,7 @@
 - Broadcast input reaches terminals in other tabs and split panes again, and lists them as targets
 - Progress that redraws several lines, like docker compose pull, no longer blinks between colored and plain
 - Auto-Tmux needs Tmux Monitor 1.3.1 or newer, so an older one no longer makes it open a plain shell without a word
+- A host name the server can't resolve no longer crashes SSH Terminal until Termix turns it off
 
 ## 1.5.0
 
