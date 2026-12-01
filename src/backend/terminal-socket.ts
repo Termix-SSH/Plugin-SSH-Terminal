@@ -3444,8 +3444,22 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
         cleanupAuthState(connectionTimeout);
         return;
       }
+      // Core may have opened a stream that ssh2 never gets. Close it and
+      // ignore its late error, or the error would crash the process.
+      const dropTransport = () => {
+        const sock = connectConfig.sock as
+          | {
+              on?: (event: "error", listener: () => void) => unknown;
+              destroy?: () => void;
+            }
+          | undefined;
+        sock?.on?.("error", () => {});
+        sock?.destroy?.();
+        (transport.jumpClient as SSHClientType | null)?.end();
+      };
       if (dnsFailure && transport.via === "direct") {
         const error = dnsFailure;
+        dropTransport();
         sshLogger.error("SSH hostname resolution failed", error, {
           operation: "terminal_dns_resolve",
           hostId: id,
@@ -3474,10 +3488,7 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
         return;
       }
       if (ws.readyState !== WebSocket.OPEN) {
-        (transport.jumpClient as SSHClientType | null)?.end();
-        (
-          connectConfig.sock as { destroy?: () => void } | undefined
-        )?.destroy?.();
+        dropTransport();
         clearTimeout(connectionTimeout);
         return;
       }
