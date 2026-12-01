@@ -189,7 +189,7 @@ describe("mirrorTypedInput", () => {
 });
 
 describe("sendToBroadcastGroup", () => {
-  it("sends one paste to each member and presses Enter when asked", () => {
+  it("sends one paste to each member and presses Enter when asked", async () => {
     const a = open("a");
     const b = open("b", {
       getInputModes: () => ({
@@ -199,7 +199,7 @@ describe("sendToBroadcastGroup", () => {
       }),
     });
     setBroadcastMembers(["a", "b"]);
-    expect(sendToBroadcastGroup("x\ny", { run: true })).toEqual({
+    expect(await sendToBroadcastGroup("x\ny", { run: true })).toEqual({
       sent: 2,
       skipped: 0,
     });
@@ -209,19 +209,19 @@ describe("sendToBroadcastGroup", () => {
     expect(b.handle.injectInput).toHaveBeenCalledWith("x\ry\r");
   });
 
-  it("counts members it skipped", () => {
+  it("counts members it skipped", async () => {
     open("a");
     open("b", { isConnected: () => false });
     open("c", { isAtPasswordPrompt: () => true });
     setBroadcastMembers(["a", "b", "c"]);
-    expect(sendToBroadcastGroup("x")).toEqual({ sent: 1, skipped: 2 });
+    expect(await sendToBroadcastGroup("x")).toEqual({ sent: 1, skipped: 2 });
   });
 
-  it("sends a raw key without paste markers", () => {
+  it("sends a raw key without paste markers", async () => {
     const a = open("a");
     const b = open("b", { isAtPasswordPrompt: () => true });
     setBroadcastMembers(["a", "b"]);
-    expect(sendToBroadcastGroup("\x03", { raw: true }).sent).toBe(2);
+    expect((await sendToBroadcastGroup("\x03", { raw: true })).sent).toBe(2);
     expect(a.handle.injectInput).toHaveBeenCalledWith("\x03");
     expect(b.handle.injectInput).toHaveBeenCalledWith("\x03");
   });

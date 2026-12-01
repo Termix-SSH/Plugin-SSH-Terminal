@@ -4276,7 +4276,7 @@ const TerminalInner = forwardRef<TerminalHandle, SSHTerminalProps>(
       const code = customKey.toLowerCase().charCodeAt(0) - 96;
       if (!(code >= 1 && code <= 26)) return;
       if (inBroadcast) {
-        sendToBroadcastGroup(String.fromCharCode(code), { raw: true });
+        void sendToBroadcastGroup(String.fromCharCode(code), { raw: true });
       } else {
         sendUserInput(String.fromCharCode(code));
       }
