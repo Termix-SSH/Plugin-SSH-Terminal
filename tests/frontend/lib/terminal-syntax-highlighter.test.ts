@@ -465,3 +465,22 @@ describe("updateControlStringMode", () => {
     expect(highlightTerminalOutput(partial)).toBe(partial);
   });
 });
+
+describe("text the server already colored (#138)", () => {
+  it("keeps ls's folder color on a name that looks like a keyword", () => {
+    const line = `drwxrwxr-x 2 pi pi 4.0K Dec  5 13:35 ${ESC}[0m${ESC}[01;34mcomplete${ESC}[0m/\r\n`;
+    expect(highlightTerminalOutput(line)).toBe(line);
+  });
+
+  it("still colors the same word in plain output", () => {
+    expect(highlightTerminalOutput("Build complete\r\n")).not.toBe(
+      "Build complete\r\n",
+    );
+  });
+
+  it("colors text again after the server's style ends", () => {
+    const line = `${ESC}[34mnote${ESC}[m Build complete\r\n`;
+    expect(highlightTerminalOutput(line)).toContain(`${ESC}[m Build `);
+    expect(highlightTerminalOutput(line)).not.toBe(line);
+  });
+});

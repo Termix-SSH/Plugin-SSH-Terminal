@@ -8,6 +8,7 @@
 - Resuming a session on another device, like the web after the phone app, no longer ends it when the first device lets go
 - With Command Autocomplete on, Tab after the command name goes to the shell, so file names and arguments complete instead of showing old commands
 - Pressing Ctrl or Cmd right after a touchpad scroll no longer zooms the terminal
+- Output highlighting keeps colors the server already set, so a folder named like a keyword, such as complete, stays the folder color
 
 ## 1.6.0
 
