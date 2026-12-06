@@ -473,6 +473,14 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
       wsAlive = true;
     });
 
+    // Attached from somewhere else: this socket no longer drives that session.
+    sessionManager.onTakenOver(ws, () => {
+      currentSessionId = null;
+      sshStream = null;
+      sshConn = null;
+      isConnected = false;
+    });
+
     const wsPingInterval = setInterval(() => {
       if (ws.readyState === WebSocket.OPEN) {
         if (!wsAlive) {

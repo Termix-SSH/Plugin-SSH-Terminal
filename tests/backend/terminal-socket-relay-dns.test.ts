@@ -59,6 +59,7 @@ async function connect(via: string, sock?: PassThrough) {
   };
   const sessionManager = {
     createSession: () => "session-1",
+    onTakenOver: vi.fn(),
     getSession: () => null,
     destroySession: vi.fn(),
     setSSHState: vi.fn(),

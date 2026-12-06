@@ -59,6 +59,7 @@ describe("terminal socket with no saved password", () => {
       } as never,
       sessionManager: {
         createSession: () => "session-1",
+        onTakenOver: vi.fn(),
         getSession: () => null,
         destroySession: vi.fn(),
         setSSHState: vi.fn(),

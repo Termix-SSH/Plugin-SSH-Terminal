@@ -46,6 +46,7 @@ async function attach(outputTail: string, owner = "user-1") {
     } as never,
     sessionManager: {
       attachWs: () => session,
+      onTakenOver: vi.fn(),
       getSession: () => session,
       getBuffer: () => "",
       resizeSession: vi.fn(),

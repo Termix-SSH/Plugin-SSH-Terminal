@@ -75,6 +75,7 @@ function createSocket() {
     success: vi.fn(),
   };
   const sessionManager = {
+    onTakenOver: vi.fn(),
     getSession: () => null,
     getUserSessions: () => [],
     destroySession: vi.fn(),

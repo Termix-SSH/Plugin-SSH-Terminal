@@ -140,6 +140,7 @@ export interface SessionManagerDeps {
 export class TerminalSessionManager {
   private sessions = new Map<string, TerminalSession>();
   private flow = new WeakMap<WebSocket, FlowState>();
+  private takeoverListeners = new WeakMap<WebSocket, () => void>();
   private healthCheckTimer: NodeJS.Timeout | null = null;
   private readonly log: TerminalLogger;
 
@@ -478,6 +479,10 @@ export class TerminalSessionManager {
 
     const ownerEntry = this.getOwnerEntry(session);
     if (ownerEntry && ownerEntry[1].ws !== ws) {
+      const replaced = ownerEntry[1].ws;
+      // The old socket lets go first, so a disconnect it sends next (an app
+      // closing its screen) can't end the session that just moved here.
+      this.takeoverListeners.get(replaced)?.();
       try {
         ownerEntry[1].ws.send(
           JSON.stringify({
@@ -705,6 +710,11 @@ export class TerminalSessionManager {
         /* ignore individual send failures, keep broadcasting to the rest */
       }
     }
+  }
+
+  /** Runs when another socket of the same user takes this one's session over. */
+  onTakenOver(ws: WebSocket, listener: () => void): void {
+    this.takeoverListeners.set(ws, listener);
   }
 
   /** The socket's tab acks what its terminal drew; see ack(). */
