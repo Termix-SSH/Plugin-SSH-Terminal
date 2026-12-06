@@ -134,6 +134,7 @@ import type { Host, TabType } from "../types";
 import { historyCompletesTab, isTabKeyEvent } from "./terminal-key-event.ts";
 import { installTouchWheelCoordinator } from "./touch-wheel-coordinator.ts";
 import {
+  createWheelGesture,
   terminalWheelAction,
   tmuxScrollLines,
   wheelHasNothingToScroll,
@@ -3321,9 +3322,10 @@ const TerminalInner = forwardRef<TerminalHandle, SSHTerminalProps>(
 
       let tmuxWheelPixels = 0;
       let tmuxWheelTimer: ReturnType<typeof setTimeout> | null = null;
+      const wheelGesture = createWheelGesture();
       terminal.attachCustomWheelEventHandler((ev) => {
         const cfg = termSettingsRef.current;
-        const action = terminalWheelAction(ev, cfg);
+        const action = terminalWheelAction(wheelGesture(ev), cfg);
         if (action === "zoom") {
           changeTerminalFontSize(ev.deltaY < 0 ? 1 : -1);
           return false;
