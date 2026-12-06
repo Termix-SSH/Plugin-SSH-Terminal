@@ -9,6 +9,7 @@
 - With Command Autocomplete on, Tab after the command name goes to the shell, so file names and arguments complete instead of showing old commands
 - Pressing Ctrl or Cmd right after a touchpad scroll no longer zooms the terminal
 - Output highlighting keeps colors the server already set, so a folder named like a keyword, such as complete, stays the folder color
+- A session recording keeps the output of a session left running after its tab closes, and is finished properly when the session ends
 
 ## 1.6.0
 

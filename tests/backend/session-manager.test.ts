@@ -4,6 +4,11 @@ import {
   isMessageAllowedForParticipant,
 } from "../../src/backend/session-manager.js";
 import type { RecordingSink } from "../../src/backend/services.js";
+import { AsyncLocalStorage } from "node:async_hooks";
+import {
+  bindDetached,
+  resetDetachedForTests,
+} from "../../src/backend/detached.js";
 
 // A recordings.writer provider that keeps what it was given.
 const appends = vi.fn<(chunk: string) => Promise<void>>();
@@ -106,6 +111,39 @@ describe("TerminalSessionManager - session logging", () => {
     expect(opens).toHaveBeenCalledWith(
       expect.objectContaining({ hostId: 1, userId: "u1", protocol: "ssh" }),
     );
+  });
+
+  it("writes the recording outside the socket's call context, which ends when the socket closes", async () => {
+    // Stands in for the plugin process keeping each socket's token.
+    const token = new AsyncLocalStorage<string>();
+    bindDetached();
+    const seen: Array<string | undefined> = [];
+    appends.mockImplementation(async () => {
+      seen.push(token.getStore());
+    });
+    persists.mockImplementation(async () => {
+      seen.push(token.getStore());
+    });
+    try {
+      await token.run("socket-token", async () => {
+        const id = sessionManager.createSession(
+          "u1",
+          1,
+          "host",
+          80,
+          24,
+          undefined,
+          true,
+        );
+        await new Promise((r) => setTimeout(r, 0));
+        sessionManager.bufferOutput(id, "output while detached");
+        sessionManager.destroySession(id);
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      expect(seen).toEqual([undefined, undefined]);
+    } finally {
+      resetDetachedForTests();
+    }
   });
 
   it("does not write log file when buffer is empty", async () => {

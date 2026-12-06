@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { type Client, type ClientChannel } from "ssh2";
 import { WebSocket } from "ws";
+import { runDetached } from "./detached.js";
 import type { TerminalLogger } from "./helpers.js";
 import {
   createLivenessCheck,
@@ -900,7 +901,9 @@ export class TerminalSessionManager {
 
     this.maybePersistLog(session, true);
     if (session.recordingSink && session.recordingBytes === 0) {
-      void session.recordingSink.then((sink) => sink?.discard());
+      void session.recordingSink.then((sink) =>
+        runDetached(() => sink?.discard()),
+      );
     }
     session.dataListeners.clear();
 
@@ -992,12 +995,14 @@ export class TerminalSessionManager {
     const duration = Math.floor((endedAt - session.sessionStartedAt) / 1000);
 
     try {
-      await sink.persist({
-        endedAt,
-        durationSeconds: duration,
-        terminatedByOwner: session.terminatedByOwner,
-        terminationReason: session.terminationReason,
-      });
+      await runDetached(() =>
+        sink.persist({
+          endedAt,
+          durationSeconds: duration,
+          terminatedByOwner: session.terminatedByOwner,
+          terminationReason: session.terminationReason,
+        }),
+      );
     } catch (err) {
       this.log.warn("Failed to insert session recording row", {
         operation: "session_recording_insert_error",
@@ -1131,8 +1136,10 @@ export class TerminalSessionManager {
       .then(async () => {
         const sink = await pendingSink;
         if (!sink) return;
-        await sink.append(
-          firstWrite ? `${session.recordingHeader}${chunk}` : chunk,
+        await runDetached(() =>
+          sink.append(
+            firstWrite ? `${session.recordingHeader}${chunk}` : chunk,
+          ),
         );
       })
       .catch((err) => {
