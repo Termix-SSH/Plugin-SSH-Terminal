@@ -29,7 +29,7 @@ A bar along the bottom of each terminal holds the host's other tools, like files
 
 ## Command history
 
-Commands you run are saved per host, so you can search them in the History panel and press Tab for autocomplete when Command Autocomplete is on in your settings. Turn Command History off for a host whose commands are sensitive. Admins can turn history off for everyone.
+Commands you run are saved per host, so you can search them in the History panel and press Tab while typing a command name to pick one you ran before when Command Autocomplete is on in your settings. After the command name, Tab goes to the shell so file names complete as usual. Turn Command History off for a host whose commands are sensitive. Admins can turn history off for everyone.
 
 ## Tools
 

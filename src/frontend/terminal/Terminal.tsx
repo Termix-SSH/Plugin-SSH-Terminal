@@ -131,7 +131,7 @@ import type {
   TerminalToolView,
 } from "./terminal-types.ts";
 import type { Host, TabType } from "../types";
-import { isTabKeyEvent } from "./terminal-key-event.ts";
+import { historyCompletesTab, isTabKeyEvent } from "./terminal-key-event.ts";
 import { installTouchWheelCoordinator } from "./touch-wheel-coordinator.ts";
 import {
   terminalWheelAction,
@@ -3976,12 +3976,13 @@ const TerminalInner = forwardRef<TerminalHandle, SSHTerminalProps>(
             return false;
           }
 
-          const currentCmd = getCurrentCommandRef.current().trim();
-          if (currentCmd.length === 0) {
+          const currentLine = getCurrentCommandRef.current();
+          if (!historyCompletesTab(currentLine)) {
             clearAutosuggestion();
             sendTabToShell();
             return false;
           }
+          const currentCmd = currentLine.trim();
 
           if (webSocketRef.current?.readyState === 1) {
             const matches = autocompleteHistory.current
