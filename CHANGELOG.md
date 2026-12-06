@@ -2,6 +2,10 @@
 
 ## 1.6.1
 
+### Changed
+
+- The list of existing tmux sessions is sorted by last activity, newest first, instead of by name
+
 ### Fixed
 
 - A command with a lot of output, like a cat of a huge file, no longer freezes the page. The shell waits while the terminal catches up, and the tab can be closed at any time
