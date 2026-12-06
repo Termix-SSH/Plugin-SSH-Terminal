@@ -202,6 +202,7 @@ import {
 } from "@termix-ssh/plugin-sdk/frontend";
 import { useRemoteImage } from "./remote-image";
 import { applyTerminalPadding } from "./terminal-padding";
+import { createFlowAcker } from "./flow-ack";
 import {
   rememberTmuxSession,
   type RememberedTmuxSession,
@@ -2176,7 +2177,14 @@ const TerminalInner = forwardRef<TerminalHandle, SSHTerminalProps>(
       rows: number,
       outboundHostConfig: TerminalHostConfig,
     ) {
+      const flowAcker = createFlowAcker((chars) => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "ack", data: chars }));
+        }
+      });
       ws.addEventListener("open", () => {
+        // Before anything else, so the server counts every chunk it sends.
+        ws.send(JSON.stringify({ type: "flow_control" }));
         alternateScreenModeRef.current = false;
         controlStringModeRef.current = false;
         connectionTimeoutRef.current = setTimeout(() => {
@@ -2387,7 +2395,10 @@ const TerminalInner = forwardRef<TerminalHandle, SSHTerminalProps>(
               }
 
               const output = applyLocalEchoToOutput(msg.data);
-              terminal.write(formatTerminalOutput(output));
+              const drawnChars = msg.data.length;
+              terminal.write(formatTerminalOutput(output), () =>
+                flowAcker.drawn(drawnChars),
+              );
               scheduleAutosuggestionUpdate();
               // Strip ANSI escape codes before testing, newer sudo versions (Ubuntu 26.04+)
               // emit colored prompts with embedded escape sequences that break the regex.
@@ -2893,6 +2904,7 @@ const TerminalInner = forwardRef<TerminalHandle, SSHTerminalProps>(
       const currentAttemptId = connectionAttemptIdRef.current;
 
       ws.addEventListener("close", (event) => {
+        flowAcker.dispose();
         if (currentAttemptId !== connectionAttemptIdRef.current) {
           return;
         }

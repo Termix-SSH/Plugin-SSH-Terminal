@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1
+
+### Fixed
+
+- A command with a lot of output, like a cat of a huge file, no longer freezes the page. The shell waits while the terminal catches up, and the tab can be closed at any time
+
 ## 1.6.0
 
 ### Added

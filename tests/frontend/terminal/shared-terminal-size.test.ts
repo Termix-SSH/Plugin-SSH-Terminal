@@ -35,6 +35,7 @@ const create = new Function(
     `
   const { terminal, hostConfig, sharedSizeRef, fitAddonRef, webSocketRef, emitSessionMessage } = state;
   const connectionAttemptIdRef = { current: 1 };
+  const createFlowAcker = () => ({ drawn() {}, dispose() {} });
   ${functions.join("\n")}
   setupWebSocketListeners(webSocketRef.current, 80, 24, hostConfig);
   return { fit: fitTerminal, notify: scheduleNotify };

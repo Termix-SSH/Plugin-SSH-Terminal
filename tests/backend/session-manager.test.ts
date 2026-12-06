@@ -615,4 +615,74 @@ describe("TerminalSessionManager - backpressure", () => {
       vi.useRealTimers();
     }
   });
+
+  it("pauses the shell while an acking tab has not drawn its output (#135)", () => {
+    vi.useFakeTimers();
+    try {
+      const id = sessionManager.createSession("flow-user", 1, "host", 80, 24);
+      sessionManager.getSession(id)!.isConnected = true;
+      const ws = makeFakeWs() as unknown as { bufferedAmount: number };
+      ws.bufferedAmount = 0;
+      sessionManager.attachWs(id, "flow-user", ws as never);
+      sessionManager.enableFlowControl(ws as never);
+      const stream = { pause: vi.fn(), resume: vi.fn() };
+      const chunk = "y\n".repeat(64 * 1024);
+
+      for (let i = 0; i < 9; i += 1) {
+        sessionManager.broadcast(id, { type: "data", data: chunk });
+        sessionManager.applyBackpressure(id, stream as never);
+      }
+      expect(stream.pause).toHaveBeenCalledTimes(1);
+
+      sessionManager.ack(ws as never, chunk.length * 4);
+      vi.advanceTimersByTime(200);
+      expect(stream.resume).not.toHaveBeenCalled();
+
+      sessionManager.ack(ws as never, chunk.length * 5);
+      vi.advanceTimersByTime(100);
+      expect(stream.resume).toHaveBeenCalledTimes(1);
+
+      sessionManager.destroySession(id);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ignores draw counts for tabs that never asked for flow control", () => {
+    const id = sessionManager.createSession("noflow-user", 1, "host", 80, 24);
+    sessionManager.getSession(id)!.isConnected = true;
+    const ws = makeFakeWs() as unknown as { bufferedAmount: number };
+    ws.bufferedAmount = 0;
+    sessionManager.attachWs(id, "noflow-user", ws as never);
+    const stream = { pause: vi.fn(), resume: vi.fn() };
+    const chunk = "y".repeat(2 * 1024 * 1024);
+    sessionManager.broadcast(id, { type: "data", data: chunk });
+    sessionManager.applyBackpressure(id, stream as never);
+    expect(stream.pause).not.toHaveBeenCalled();
+    sessionManager.destroySession(id);
+  });
+
+  it("stops holding the shell for a tab that went quiet", () => {
+    vi.useFakeTimers();
+    try {
+      const id = sessionManager.createSession("stall-user", 1, "host", 80, 24);
+      sessionManager.getSession(id)!.isConnected = true;
+      const ws = makeFakeWs() as unknown as { bufferedAmount: number };
+      ws.bufferedAmount = 0;
+      sessionManager.attachWs(id, "stall-user", ws as never);
+      sessionManager.enableFlowControl(ws as never);
+      const stream = { pause: vi.fn(), resume: vi.fn() };
+      sessionManager.broadcast(id, {
+        type: "data",
+        data: "y".repeat(2 * 1024 * 1024),
+      });
+      sessionManager.applyBackpressure(id, stream as never);
+      expect(stream.pause).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(61_000);
+      expect(stream.resume).toHaveBeenCalledTimes(1);
+      sessionManager.destroySession(id);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

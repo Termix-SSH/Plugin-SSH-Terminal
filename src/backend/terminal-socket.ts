@@ -194,6 +194,26 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
   const zmodemGates = new Map<string, ZmodemGate>();
   const bind = <A extends unknown[], R>(fn: (...args: A) => R) =>
     AsyncResource.bind(fn);
+
+  /**
+   * A tab that says "flow_control" acks what its terminal drew, and the
+   * shell pauses while it is far behind (see applyBackpressure).
+   */
+  const handleFlowMessage = (
+    ws: WebSocket,
+    type: string,
+    data: unknown,
+  ): boolean => {
+    if (type === "flow_control") {
+      sessionManager.enableFlowControl(ws);
+      return true;
+    }
+    if (type === "ack") {
+      if (typeof data === "number") sessionManager.ack(ws, data);
+      return true;
+    }
+    return false;
+  };
   const sockets = new Set<WebSocket>();
 
   function closeAll(): void {
@@ -278,6 +298,8 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
       } catch {
         return;
       }
+
+      if (handleFlowMessage(ws, type, data)) return;
 
       const liveSession = sessionManager.getSession(currentSessionId);
       const participant = liveSession
@@ -559,6 +581,9 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
           );
           return;
         }
+
+        // Flow control only touches this socket's own counters.
+        if (handleFlowMessage(ws, type, data)) return;
 
         // Server-side gate: non-owner participants (read-only or read-write
         // guests/joiners) may only send input/ping/disconnect - everything else
