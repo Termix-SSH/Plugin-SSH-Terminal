@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createWheelGesture,
   terminalWheelAction,
   tmuxScrollLines,
   wheelHasNothingToScroll,
@@ -75,5 +76,40 @@ describe("tmux wheel scrolling", () => {
   it("scrolls at least one step per batch", () => {
     expect(tmuxScrollLines(-5)).toBe(3);
     expect(tmuxScrollLines(-120)).toBe(9);
+  });
+});
+
+describe("createWheelGesture (#137)", () => {
+  const cfg = { wheelZoom: true, fastScrollModifier: "alt" } as const;
+
+  it("does not zoom when Ctrl is pressed during a scroll's tail", () => {
+    const gesture = createWheelGesture(250);
+    expect(terminalWheelAction(gesture(keys, 0), cfg)).toBe("default");
+    expect(
+      terminalWheelAction(gesture({ ...keys, ctrlKey: true }, 100), cfg),
+    ).toBe("default");
+    expect(
+      terminalWheelAction(gesture({ ...keys, metaKey: true }, 200), cfg),
+    ).toBe("default");
+  });
+
+  it("zooms when Ctrl was held as the gesture began", () => {
+    const gesture = createWheelGesture(250);
+    expect(terminalWheelAction(gesture(keys, 0), cfg)).toBe("default");
+    expect(
+      terminalWheelAction(gesture({ ...keys, ctrlKey: true }, 600), cfg),
+    ).toBe("zoom");
+    expect(
+      terminalWheelAction(gesture({ ...keys, ctrlKey: true }, 650), cfg),
+    ).toBe("zoom");
+  });
+
+  it("keeps the other modifiers for fast scroll", () => {
+    const gesture = createWheelGesture(250);
+    expect(gesture({ ...keys, altKey: true, shiftKey: true }, 0)).toEqual({
+      ...keys,
+      altKey: true,
+      shiftKey: true,
+    });
   });
 });

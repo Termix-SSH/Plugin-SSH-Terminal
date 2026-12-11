@@ -60,6 +60,7 @@ describe("terminal socket with a login behind a locked vault", () => {
       } as never,
       sessionManager: {
         createSession: () => "session-1",
+        onTakenOver: vi.fn(),
         getSession: () => null,
         destroySession: vi.fn(),
         setSSHState: vi.fn(),

@@ -21,6 +21,7 @@ function setup() {
   };
   const participants = new Map<unknown, Record<string, unknown>>();
   const sessionManager = {
+    onTakenOver: vi.fn(),
     getSession: (id: string | null) => (id === session.id ? session : null),
     getUserSessions: () => [],
     destroySession: vi.fn(),

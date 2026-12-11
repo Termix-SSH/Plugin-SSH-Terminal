@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  historyCompletesTab,
   isPhysicalShortcutKey,
   isTabKeyEvent,
 } from "../../../src/frontend/terminal/terminal-key-event";
@@ -43,5 +44,23 @@ describe("isPhysicalShortcutKey", () => {
     expect(isPhysicalShortcutKey({ key: "C", code: "" }, "KeyC", "c")).toBe(
       true,
     );
+  });
+});
+
+describe("historyCompletesTab (#133)", () => {
+  it("uses history while the command word is typed", () => {
+    expect(historyCompletesTab("ap")).toBe(true);
+    expect(historyCompletesTab("  git")).toBe(true);
+  });
+
+  it("leaves file names and arguments to the shell", () => {
+    expect(historyCompletesTab("cat ")).toBe(false);
+    expect(historyCompletesTab("cat te")).toBe(false);
+    expect(historyCompletesTab("cd /us")).toBe(false);
+  });
+
+  it("leaves an empty line to the shell", () => {
+    expect(historyCompletesTab("")).toBe(false);
+    expect(historyCompletesTab("   ")).toBe(false);
   });
 });

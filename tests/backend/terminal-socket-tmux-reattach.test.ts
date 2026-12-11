@@ -82,6 +82,7 @@ async function connect(options: {
     } as never,
     sessionManager: {
       createSession: () => "session-1",
+      onTakenOver: vi.fn(),
       getSession: () => null,
       destroySession: vi.fn(),
       setSSHState: vi.fn(),
@@ -229,6 +230,7 @@ function setupLive(tmuxSessionName: string | null, created: number | null) {
     } as never,
     sessionManager: {
       createSession: () => "session-1",
+      onTakenOver: vi.fn(),
       getSession: (id: string | null) => (id === live.id ? live : null),
       getUserSessions: () => [],
       destroySession: vi.fn(),

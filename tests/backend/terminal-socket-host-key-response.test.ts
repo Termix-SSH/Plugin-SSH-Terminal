@@ -21,7 +21,7 @@ describe("host_key_verification_response", () => {
     const terminal = createTerminalSocket({
       ctx,
       log: log as never,
-      sessionManager: {} as never,
+      sessionManager: { onTakenOver: () => {} } as never,
       getTmux: async () => null,
       getSharing: async () => null,
       getGuests: async () => null,

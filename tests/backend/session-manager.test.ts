@@ -4,6 +4,11 @@ import {
   isMessageAllowedForParticipant,
 } from "../../src/backend/session-manager.js";
 import type { RecordingSink } from "../../src/backend/services.js";
+import { AsyncLocalStorage } from "node:async_hooks";
+import {
+  bindDetached,
+  resetDetachedForTests,
+} from "../../src/backend/detached.js";
 
 // A recordings.writer provider that keeps what it was given.
 const appends = vi.fn<(chunk: string) => Promise<void>>();
@@ -106,6 +111,39 @@ describe("TerminalSessionManager - session logging", () => {
     expect(opens).toHaveBeenCalledWith(
       expect.objectContaining({ hostId: 1, userId: "u1", protocol: "ssh" }),
     );
+  });
+
+  it("writes the recording outside the socket's call context, which ends when the socket closes", async () => {
+    // Stands in for the plugin process keeping each socket's token.
+    const token = new AsyncLocalStorage<string>();
+    bindDetached();
+    const seen: Array<string | undefined> = [];
+    appends.mockImplementation(async () => {
+      seen.push(token.getStore());
+    });
+    persists.mockImplementation(async () => {
+      seen.push(token.getStore());
+    });
+    try {
+      await token.run("socket-token", async () => {
+        const id = sessionManager.createSession(
+          "u1",
+          1,
+          "host",
+          80,
+          24,
+          undefined,
+          true,
+        );
+        await new Promise((r) => setTimeout(r, 0));
+        sessionManager.bufferOutput(id, "output while detached");
+        sessionManager.destroySession(id);
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      expect(seen).toEqual([undefined, undefined]);
+    } finally {
+      resetDetachedForTests();
+    }
   });
 
   it("does not write log file when buffer is empty", async () => {
@@ -610,6 +648,76 @@ describe("TerminalSessionManager - backpressure", () => {
       vi.advanceTimersByTime(100);
       expect(stream.resume).toHaveBeenCalledTimes(1);
 
+      sessionManager.destroySession(id);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("pauses the shell while an acking tab has not drawn its output (#135)", () => {
+    vi.useFakeTimers();
+    try {
+      const id = sessionManager.createSession("flow-user", 1, "host", 80, 24);
+      sessionManager.getSession(id)!.isConnected = true;
+      const ws = makeFakeWs() as unknown as { bufferedAmount: number };
+      ws.bufferedAmount = 0;
+      sessionManager.attachWs(id, "flow-user", ws as never);
+      sessionManager.enableFlowControl(ws as never);
+      const stream = { pause: vi.fn(), resume: vi.fn() };
+      const chunk = "y\n".repeat(64 * 1024);
+
+      for (let i = 0; i < 9; i += 1) {
+        sessionManager.broadcast(id, { type: "data", data: chunk });
+        sessionManager.applyBackpressure(id, stream as never);
+      }
+      expect(stream.pause).toHaveBeenCalledTimes(1);
+
+      sessionManager.ack(ws as never, chunk.length * 4);
+      vi.advanceTimersByTime(200);
+      expect(stream.resume).not.toHaveBeenCalled();
+
+      sessionManager.ack(ws as never, chunk.length * 5);
+      vi.advanceTimersByTime(100);
+      expect(stream.resume).toHaveBeenCalledTimes(1);
+
+      sessionManager.destroySession(id);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ignores draw counts for tabs that never asked for flow control", () => {
+    const id = sessionManager.createSession("noflow-user", 1, "host", 80, 24);
+    sessionManager.getSession(id)!.isConnected = true;
+    const ws = makeFakeWs() as unknown as { bufferedAmount: number };
+    ws.bufferedAmount = 0;
+    sessionManager.attachWs(id, "noflow-user", ws as never);
+    const stream = { pause: vi.fn(), resume: vi.fn() };
+    const chunk = "y".repeat(2 * 1024 * 1024);
+    sessionManager.broadcast(id, { type: "data", data: chunk });
+    sessionManager.applyBackpressure(id, stream as never);
+    expect(stream.pause).not.toHaveBeenCalled();
+    sessionManager.destroySession(id);
+  });
+
+  it("stops holding the shell for a tab that went quiet", () => {
+    vi.useFakeTimers();
+    try {
+      const id = sessionManager.createSession("stall-user", 1, "host", 80, 24);
+      sessionManager.getSession(id)!.isConnected = true;
+      const ws = makeFakeWs() as unknown as { bufferedAmount: number };
+      ws.bufferedAmount = 0;
+      sessionManager.attachWs(id, "stall-user", ws as never);
+      sessionManager.enableFlowControl(ws as never);
+      const stream = { pause: vi.fn(), resume: vi.fn() };
+      sessionManager.broadcast(id, {
+        type: "data",
+        data: "y".repeat(2 * 1024 * 1024),
+      });
+      sessionManager.applyBackpressure(id, stream as never);
+      expect(stream.pause).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(61_000);
+      expect(stream.resume).toHaveBeenCalledTimes(1);
       sessionManager.destroySession(id);
     } finally {
       vi.useRealTimers();

@@ -42,6 +42,7 @@ function createTerminal() {
   };
   const sessionManager = {
     createSession: () => "session-1",
+    onTakenOver: vi.fn(),
     getSession: () => null,
     destroySession: vi.fn(),
     setSSHState: vi.fn(),

@@ -56,6 +56,7 @@ describe("terminal socket with a shared host that has no login", () => {
       } as never,
       sessionManager: {
         createSession: () => "session-1",
+        onTakenOver: vi.fn(),
         getSession: () => null,
         destroySession: vi.fn(),
         setSSHState: vi.fn(),

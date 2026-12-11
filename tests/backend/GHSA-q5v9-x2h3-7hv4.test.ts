@@ -43,6 +43,7 @@ function setup() {
   };
   const sessionManager = {
     createSession: () => "session-1",
+    onTakenOver: vi.fn(),
     getSession: (id: string | null) => (id === live.id ? live : null),
     getUserSessions: () => [],
     destroySession: vi.fn(),

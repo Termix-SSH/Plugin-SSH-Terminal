@@ -8,6 +8,7 @@ import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
 import * as plugin from "../../src/frontend/index";
 import manifestJson from "../../manifest.json";
 import locales from "../../locales/en.json";
+import { localTerminalRailItem } from "../../src/frontend/local-terminal/rail-item";
 
 const manifest = manifestJson as unknown as PluginManifest;
 
@@ -178,6 +179,7 @@ describe(`${manifest.id} activate`, () => {
       expect(rendered.registered.railItems().map((item) => item.id)).toContain(
         "local-terminal",
       );
+      expect(localTerminalRailItem.simplePreset).toBe(true);
       expect(rendered.registered.keybindingActions()).toContain(
         "openLocalTerminal",
       );
