@@ -7,6 +7,7 @@ import {
   tidyCapture,
   tmuxCaptureScript,
 } from "../../src/backend/tmux-capture.js";
+import { TMUX_PATH_LINE } from "../../src/backend/tmux-path.js";
 
 const hasSh = spawnSync("sh", ["-c", "exit 0"]).status === 0;
 const dir = mkdtempSync(join(tmpdir(), "tmux-capture-"));
@@ -28,9 +29,11 @@ writeFileSync(
 );
 chmodSync(join(dir, "tmux"), 0o755);
 
+// Runs the script without its PATH line, so a real tmux in Homebrew's folder
+// can't take the place of the stand-in.
 function run(script: string, path: string): string {
   const out = spawnSync("sh", ["-s"], {
-    input: script,
+    input: script.replace(`${TMUX_PATH_LINE}\n`, ""),
     env: { ...process.env, PATH: path },
   });
   return out.stdout?.toString() ?? "";
@@ -41,6 +44,12 @@ describe("tmuxCaptureScript (#131)", () => {
     const script = tmuxCaptureScript("it's");
     expect(script).toContain("pane='=it'\\''s:'");
     expect(script).toContain("capture-pane -p -J -S - -E -");
+  });
+
+  it("looks for tmux where Tmux Monitor does", () => {
+    expect(tmuxCaptureScript("main").startsWith(`${TMUX_PATH_LINE}\n`)).toBe(
+      true,
+    );
   });
 
   it("falls back to the client used last", () => {

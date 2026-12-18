@@ -47,7 +47,7 @@ import {
   type TmuxSessionRef,
 } from "./tmux-attach-plan.js";
 import { stripTerminalQueries } from "./terminal-queries.js";
-import { tmuxScrollCommand } from "./tmux-scroll.js";
+import { tmuxScrollScript } from "./tmux-scroll.js";
 import {
   TMUX_CAPTURE_MAX_BYTES,
   tidyCapture,
@@ -1067,14 +1067,14 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
               const direction = scroll.direction === "down" ? "down" : "up";
               const conn = session?.sshConn ?? sshConn;
               if (!conn || !name || name === "(active)") break;
-              conn.exec(
-                tmuxScrollCommand(name, direction, Number(scroll.lines)),
-                (err, execStream) => {
-                  if (err) return;
-                  execStream.on("data", () => {});
-                  execStream.stderr.on("data", () => {});
-                },
-              );
+              conn.exec("sh -s", (err, execStream) => {
+                if (err) return;
+                execStream.on("data", () => {});
+                execStream.stderr.on("data", () => {});
+                execStream.end(
+                  tmuxScrollScript(name, direction, Number(scroll.lines)),
+                );
+              });
               break;
             }
 
