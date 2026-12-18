@@ -967,15 +967,12 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
               const tmux = session?.sshStream ? await deps.getTmux() : null;
               if (session?.sshStream && tmux) {
                 const shell = tmuxHandle(session.sshConn, session.sshStream);
+                // The tmux plugin reads its host settings by this id.
+                const tmuxHostId = session.serverHostId ?? session.hostId;
                 const existingName = tmuxData.sessionName || undefined;
                 if (existingName) {
                   void tmux
-                    .attachOrCreate(
-                      shell,
-                      existingName,
-                      undefined,
-                      session.hostId,
-                    )
+                    .attachOrCreate(shell, existingName, undefined, tmuxHostId)
                     .catch(() => {});
                   session.tmuxSessionName = existingName;
                   session.tmuxSessionCreated =
@@ -998,7 +995,7 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
                 } else {
                   const newName = `termix-${session.hostId}-${Date.now().toString(36).slice(-4)}`;
                   void tmux
-                    .attachOrCreate(shell, undefined, newName, session.hostId)
+                    .attachOrCreate(shell, undefined, newName, tmuxHostId)
                     .catch(() => {});
                   const sshConn = session.sshConn;
                   if (sshConn) {
@@ -2263,6 +2260,9 @@ export function createTerminalSocket(deps: TerminalSocketDeps) {
           const createdSession = sessionManager.getSession(currentSessionId);
           if (createdSession && !createdSession.hostSyncId) {
             createdSession.hostSyncId = hostSyncId ?? null;
+          }
+          if (createdSession && createdSession.serverHostId == null) {
+            createdSession.serverHostId = serverHostId;
           }
 
           // If createSession returned an existing live session (duplicate tabInstanceId),

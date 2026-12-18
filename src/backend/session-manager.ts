@@ -80,6 +80,8 @@ export interface TerminalSession {
   outputTail: string;
   /** The host's sync id when the client sent one, for later lookups. */
   hostSyncId?: string | null;
+  /** The host's id on this server. A linked desktop app sends its own id as hostId. */
+  serverHostId?: number | null;
   /** Output listeners from the sessions.live service. */
   dataListeners: Set<(data: string) => void>;
   /** Resolves once the recordings service answered; null when off. */
