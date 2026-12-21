@@ -65,6 +65,7 @@ interface StitchContext {
 interface StitchedCandidate {
   segments: TextSegment[];
   rawText: string;
+  boundedByPane: boolean;
 }
 
 function isValidUrl(candidate: string): boolean {
@@ -181,9 +182,10 @@ function stitchFromMatch(
 
   const paneLeftBorderCol = findPaneLeftBorder(row0, matchStart);
   const paneRightBorderCol = findPaneRightBorder(row0, matchEnd, cols);
+  const boundedByPane = paneLeftBorderCol >= 0 || paneRightBorderCol < cols;
 
   if (hasTrailingTextInPane(row0, matchEnd, paneRightBorderCol)) {
-    return { segments, rawText };
+    return { segments, rawText, boundedByPane };
   }
 
   const paneStartIdx =
@@ -235,14 +237,41 @@ function stitchFromMatch(
     if (hasTrailingTextInPane(nextRow, segEnd, ctx.paneRightBorderCol)) break;
   }
 
-  return { segments, rawText };
+  return { segments, rawText, boundedByPane };
 }
 
 function buildRangeForLength(
   segments: TextSegment[],
   length: number,
+  targetRowIndex?: number,
 ): IBufferRange | null {
   if (length <= 0 || segments.length === 0) return null;
+
+  // When a multi-line URL sits inside a tmux split pane or bordered box,
+  // scoping the highlight range to the hovered row prevents xterm.js from
+  // drawing across the vertical divider or discarding an adjacent pane's link
+  // via _removeIntersectingLinks.
+  if (targetRowIndex !== undefined && segments.length > 1) {
+    let remaining = length;
+    for (const seg of segments) {
+      const segLen = Math.min(remaining, seg.text.length);
+      if (segLen <= 0) return null;
+      if (seg.row.rowIndex === targetRowIndex) {
+        return {
+          start: {
+            x: seg.row.colStarts[seg.startIdx] + 1,
+            y: seg.row.rowIndex + 1,
+          },
+          end: {
+            x: seg.row.colEnds[seg.startIdx + segLen - 1] + 1,
+            y: seg.row.rowIndex + 1,
+          },
+        };
+      }
+      remaining -= seg.text.length;
+    }
+    return null;
+  }
 
   const first = segments[0];
   const start = {
@@ -368,9 +397,6 @@ export function computeTerminalLinks(
       const url = finalMatch[0];
       if (!isValidUrl(url)) continue;
 
-      const range = buildRangeForLength(candidate.segments, url.length);
-      if (!range) continue;
-
       for (const seg of candidate.segments) {
         recordConsumedSpan(
           consumedSpans,
@@ -379,6 +405,13 @@ export function computeTerminalLinks(
           seg.endIdx,
         );
       }
+
+      const range = buildRangeForLength(
+        candidate.segments,
+        url.length,
+        candidate.boundedByPane ? rowIndex : undefined,
+      );
+      if (!range) continue;
 
       if (
         range.start.y <= bufferLineNumber &&

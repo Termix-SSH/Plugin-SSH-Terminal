@@ -211,6 +211,16 @@ describe("computeTerminalLinks", () => {
       left1 + left2,
       right1 + right2,
     ]);
+    // Ranges stay within each pane on the hovered row so xterm.js never drops
+    // the right-pane link for intersecting the left-pane link's range.
+    expect(line2Links[0].range).toEqual({
+      start: { x: 1, y: 2 },
+      end: { x: left2.length, y: 2 },
+    });
+    expect(line2Links[1].range).toEqual({
+      start: { x: left1.length + 2, y: 2 },
+      end: { x: left1.length + 1 + right2.length, y: 2 },
+    });
   });
 
   it("handles a wrapped URL in the right split pane when the left pane has a separate URL", () => {
@@ -249,6 +259,14 @@ describe("computeTerminalLinks", () => {
     expect(links[0].text).toBe(seg1 + seg2);
     expect(links[0].range).toEqual({
       start: { x: 4, y: 1 },
+      end: { x: 3 + seg1.length, y: 1 },
+    });
+
+    const row2Links = computeTerminalLinks(terminal, 2, noop);
+    expect(row2Links).toHaveLength(1);
+    expect(row2Links[0].text).toBe(seg1 + seg2);
+    expect(row2Links[0].range).toEqual({
+      start: { x: 4, y: 2 },
       end: { x: 3 + seg2.length, y: 2 },
     });
   });
