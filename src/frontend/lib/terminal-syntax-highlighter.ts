@@ -497,16 +497,74 @@ export function createRedrawGuard(
   };
 }
 
+// Bash readline surrounds command output with bracketed-paste mode changes.
+// A socket can deliver the echo, output, and prompt together, so skipping the
+// entire chunk for the mode change also skips otherwise ordinary output.
+// Only recognize complete lines at these specific shell boundaries. Arbitrary
+// cursor motion, control strings, and server-colored output retain the
+// conservative whole-chunk behavior.
+function splitReadlineOutput(text: string): {
+  prefix: string;
+  output: string;
+  suffix: string;
+} | null {
+  const disable = "\x1b[?2004l\r";
+  const enable = "\x1b[?2004h";
+  const start = text.indexOf(disable);
+  let outputStart = 0;
+  if (start !== -1) {
+    const echo = text.slice(0, start);
+    if (
+      echo.length > MAX_LINE_LENGTH ||
+      !/^(?:[^\x00-\x1f\x7f-\x9f]*\r\n|(?:\x1b\[7m[^\x00-\x1f\x7f-\x9f]*\x1b\[27m)?\r(?:\x1b\[C)*[^\x00-\x1f\x7f-\x9f]*\r\n)?$/.test(
+        echo,
+      )
+    ) {
+      return null;
+    }
+    outputStart = start + disable.length;
+  }
+
+  const end = text.indexOf(enable, outputStart);
+  if (start === -1 && end === -1) return null;
+  const outputEnd = end === -1 ? text.length : end;
+  const output = text.slice(outputStart, outputEnd);
+  const suffix = text.slice(outputEnd);
+  // No partial lines, bare rewrites, C0/C1 controls (except tab and CRLF),
+  // or TUI frames inside the output. Never color the following prompt.
+  if (
+    !output.endsWith("\n") ||
+    /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(output) ||
+    MID_LINE_CR.test(output) ||
+    (suffix &&
+      !/^(?:[^\x00-\x1f\x7f-\x9f]|\x1b\[[\d;:]*m)*$/.test(
+        suffix.slice(enable.length),
+      ))
+  ) {
+    return null;
+  }
+  return { prefix: text.slice(0, outputStart), output, suffix };
+}
+
 export function highlightTerminalOutput(
   text: string,
   options: SyntaxHighlightOptions = {},
 ): string {
   if (!text || !text.trim()) return text;
   if (hasIncompleteAnsiSequence(text)) return text;
-
-  if (TUI_SEQUENCE.test(text)) return text;
   if (TUI_FRAME_SEQUENCE.test(text)) return text;
   if (CONTROL_STRING_SEQUENCE.test(text)) return text;
+
+  const readline = splitReadlineOutput(text);
+  if (readline) {
+    return (
+      readline.prefix +
+      highlightTerminalOutput(readline.output, options) +
+      readline.suffix
+    );
+  }
+
+  if (TUI_SEQUENCE.test(text)) return text;
   if (MID_LINE_CR.test(text)) return text;
 
   const activePatterns = buildActivePatterns(options);
