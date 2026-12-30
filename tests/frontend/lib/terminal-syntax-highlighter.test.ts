@@ -95,6 +95,74 @@ describe("highlightTerminalOutput", () => {
     expect(highlightTerminalOutput(chunk)).toBe(chunk);
   });
 
+  describe("Bash output coalesced with bracketed-paste transitions (#165)", () => {
+    const line = "ERROR 192.168.20.12\r\n";
+    const colored = `${ESC}[91mERROR${ESC}[0m ${ESC}[35m192.168.20.12${ESC}[0m\r\n`;
+    const disable = `${ESC}[?2004l\r`;
+    const enable = `${ESC}[?2004hfixture@localhost:~$ `;
+    const echo = `\r${ESC}[C${ESC}[Cecho 'ERROR 192.168.20.12'\r\n`;
+
+    it.each([
+      ["before prompt", "", enable],
+      ["after command echo", echo + disable, ""],
+      ["between command and prompt", echo + disable, enable],
+      ["manual Enter", "\r\n" + disable, enable],
+      ["recalled command", "echo 'ERROR 192.168.20.12'\r\n" + disable, enable],
+      [
+        "paste then immediate Enter",
+        `${ESC}[7mecho 'ERROR 192.168.20.12'${ESC}[27m` + echo + disable,
+        "",
+      ],
+    ])(
+      "colors a complete output line %s without altering the boundaries",
+      (_name, prefix, suffix) => {
+        expect(highlightTerminalOutput(prefix + line + suffix)).toBe(
+          prefix + colored + suffix,
+        );
+      },
+    );
+
+    it("leaves other cursor controls and alternate-screen frames alone", () => {
+      const frame = disable + ESC + "[H" + ESC + "[?1049h" + line + enable;
+      expect(highlightTerminalOutput(frame)).toBe(frame);
+    });
+
+    it("does not highlight incomplete control sequences in the same chunk", () => {
+      const chunk = disable + line + ESC + "[";
+      expect(highlightTerminalOutput(chunk)).toBe(chunk);
+    });
+
+    it("does not color an unfinished command echo after enabling paste", () => {
+      const chunk = enable + "ERROR 192.168.20.12";
+      expect(highlightTerminalOutput(chunk)).toBe(chunk);
+    });
+
+    it("preserves server-styled output", () => {
+      const chunk = disable + ESC + "[32m" + line + ESC + "[0m" + enable;
+      expect(highlightTerminalOutput(chunk)).toBe(chunk);
+    });
+
+    it("preserves frame drawing even when a shell boundary is also present", () => {
+      const chunk = disable + line + enable + "│";
+      expect(highlightTerminalOutput(chunk)).toBe(chunk);
+    });
+
+    it("still honors disabled highlight categories", () => {
+      const chunk = disable + line + enable;
+      expect(
+        highlightTerminalOutput(chunk, {
+          logLevels: false,
+          ipAddresses: false,
+        }),
+      ).toBe(chunk);
+    });
+
+    it("does not reinterpret a bare carriage return in command output", () => {
+      const chunk = disable + "ERROR 192.168.20.12\roverwritten\r\n" + enable;
+      expect(highlightTerminalOutput(chunk)).toBe(chunk);
+    });
+  });
+
   it("skips TUI frames with box-drawing characters", () => {
     const chunk = `┌─ /var/log ─┐\n│ ERROR file │`;
     expect(highlightTerminalOutput(chunk)).toBe(chunk);
